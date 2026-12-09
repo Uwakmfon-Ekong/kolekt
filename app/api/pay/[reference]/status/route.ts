@@ -7,7 +7,7 @@ const lastCheck = ((globalThis as G).__kolektLastCheck ??= new Map());
 
 /**
  * Polled by the checkout page every few seconds. Normally the webhook settles the
- * payment first; if a webhook is lost, this re-checks Paga's ledger (throttled)
+ * payment first; if a webhook is lost, this re-checks Bachs (throttled)
  * so the payer is never stuck on "waiting".
  */
 export async function GET(_req: Request, ctx: { params: Promise<{ reference: string }> }) {

@@ -7,11 +7,11 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakart
 
 export const metadata: Metadata = {
   title: { default: "Kolekt · Group payments, minus the wahala", template: "%s" },
-  description: "Collect dues, levies and contributions with one link. Every payment is verified with Paga and matched to the right person. No screenshots, no spreadsheets.",
+  description: "Collect dues, levies and contributions with one link. Every payment is verified with our payment partner and matched to the right person. No screenshots, no spreadsheets.",
   applicationName: "Kolekt",
   openGraph: {
     title: "Kolekt · Group payments, minus the wahala",
-    description: "One link to collect. Every payment verified with Paga. Live tracking for organisers.",
+    description: "One link to collect. Every payment verified. Live tracking for organisers.",
     siteName: "Kolekt",
     type: "website",
   },

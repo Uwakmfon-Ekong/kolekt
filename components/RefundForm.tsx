@@ -11,8 +11,8 @@ let bankCache: Bank[] | null = null;
 const input = "h-11 w-full rounded-xl border border-card bg-white px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10";
 
 /**
- * Refund (part of) one payment to the contributor's bank account through Paga.
- * Paga confirms the account holder's name before anything is sent, and the organiser's password is required.
+ * Refund (part of) one payment to the contributor's bank account.
+ * The payment provider confirms the account holder's name before anything is sent, and the organiser's password is required.
  */
 export default function RefundForm({ collectionId, reference, payerName, max, suggested, available, onDone, onCancel }: {
   collectionId: string; reference: string; payerName: string; max: number; suggested: number; available: number;
@@ -55,8 +55,8 @@ export default function RefundForm({ collectionId, reference, payerName, max, su
     setBusy("");
     if (!r.ok) return setError(r.error);
     onDone(r.data.status === "successful"
-      ? `${naira(r.data.amount)} refunded to ${r.data.accountName} through Paga.`
-      : `${naira(r.data.amount)} refund is on its way to ${r.data.accountName}. We’ll confirm with Paga.`);
+      ? `${naira(r.data.amount)} refunded to ${r.data.accountName} securely.`
+      : `${naira(r.data.amount)} refund is on its way to ${r.data.accountName}. We’ll confirm it shortly.`);
   };
 
   if (limit < 100) {
@@ -71,7 +71,7 @@ export default function RefundForm({ collectionId, reference, payerName, max, su
   return (
     <div className="reveal space-y-3 rounded-2xl border border-accent/50 bg-bg/60 p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-bold">Refund through Paga</p>
+        <p className="text-sm font-bold">Refund to the contributor</p>
         <button onClick={onCancel} aria-label="Cancel refund" className="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-white"><Icon name="x" className="h-4 w-4" /></button>
       </div>
       <p className="text-xs text-muted">Sends money back to {payerName.split(/\s+/)[0]}’s bank account. Up to {naira(limit)} for this payment.</p>
@@ -88,7 +88,7 @@ export default function RefundForm({ collectionId, reference, payerName, max, su
       </div>
       {!verified ? (
         <button onClick={verify} disabled={busy !== ""} className="h-11 w-full rounded-xl bg-white text-sm font-bold text-primary ring-1 ring-accent transition hover:bg-card disabled:opacity-70">
-          {busy === "verify" ? "Checking with Paga…" : "Check account name"}
+          {busy === "verify" ? "Checking account…" : "Check account name"}
         </button>
       ) : (
         <>

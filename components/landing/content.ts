@@ -71,7 +71,7 @@ export const STEPS = {
   items: [
     { title: "Create", body: "Name it, set a fixed amount or let people choose, add a deadline. Takes about two minutes, tops." },
     { title: "Share", body: "Drop the link in the group chat or print the QR code. Nobody needs an account to pay." },
-    { title: "Relax", body: "Every payment is verified with Paga and lands on your dashboard with the payer’s name. Share a reminder on WhatsApp in one tap." },
+    { title: "Relax", body: "Every payment is verified with our payment partner and lands on your dashboard with the payer’s name. Share a reminder on WhatsApp in one tap." },
   ],
 };
 
@@ -118,7 +118,7 @@ export const FAQ = {
     },
     {
       q: "How do I know a payment is actually real?",
-      a: "Payments are powered by Paga. When money lands, Paga notifies Kolekt, and Kolekt double-checks with Paga before it counts. A screenshot can't fake that.",
+      a: "Every payment goes through a licensed payment partner. When money lands, the partner notifies Kolekt, and Kolekt double-checks with them before it counts. A screenshot can't fake that.",
     },
     {
       q: "Can people pay different amounts?",
@@ -142,8 +142,8 @@ export const FINAL_CTA = {
 };
 
 export const FOOTER = {
-  tagline: "Collect. Track. Stay Transparent. Payments powered by Paga.",
-  madeIn: "Made in Akwa Ibom · Payments powered by Paga",
+  tagline: "Collect. Track. Stay Transparent.",
+  madeIn: "Made in Akwa Ibom",
 };
 
 /* ---------- Example data shown inside the mockups ---------- */

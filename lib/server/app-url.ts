@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 
 /**
- * Public base URL. Paga must be able to reach `${appUrl}/api/webhooks/paga`,
+ * Public base URL. Bachs must be able to reach `${appUrl}/api/webhooks/bachs`,
  * so set APP_URL to your Vercel URL (or an ngrok tunnel) when using real keys.
  */
 export async function appUrl() {

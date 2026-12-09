@@ -4,15 +4,13 @@ import { revalidatePath } from "next/cache";
 import { one, q } from "@/lib/server/db";
 import { requireOrganiser, verifyPassword } from "@/lib/server/auth";
 import { appUrl } from "@/lib/server/app-url";
-import { getBanks, validateAccount, type Bank } from "@/lib/server/paga-business";
+import { getBanks, validateAccount, type Bank } from "@/lib/server/bachs";
 import { PayoutError, refreshPayout, requestPayout, requestRefund, type Payout } from "@/lib/server/payouts";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 /**
- * Account-name checks go through Paga's validateDepositToBank, which also checks that our
- * business wallet could cover a transfer of this size plus fee. Keep it small, so checking an
- * account doesn't need much money in the wallet (₦1,000 needed ₦1,053.75).
+ * Account-name checks go through Bachs, which resolves the account holder's name from the bank code and account number.
  */
 const VERIFY_AMOUNT = 100;
 
@@ -30,7 +28,7 @@ async function bankByUuid(uuid: string) {
   return (await getBanks()).find((b) => b.uuid === uuid) ?? null;
 }
 
-/** Step 1: look up the account name with Paga, so the organiser can confirm it's theirs. */
+/** Step 1: look up the account name with the payment provider, so the organiser can confirm it's theirs. */
 export async function verifyAccountAction(bankUUID: string, accountNumber: string): Promise<Result<{ accountName: string; bankName: string }>> {
   const me = await requireOrganiser();
   try {
@@ -41,13 +39,13 @@ export async function verifyAccountAction(bankUUID: string, accountNumber: strin
     return { ok: true, data: { accountName: r.accountName, bankName: bank.name } };
   } catch (e) {
     console.error("[payout] validate failed", e);
-    return { ok: false, error: "We couldn’t reach Paga to check that account. Please try again." };
+    return { ok: false, error: `We couldn’t reach Bachs to check that account. Please try again.` };
   }
 }
 
 /**
  * Step 2: save it. The password is asked again so a stolen session can't redirect payouts,
- * and the account is re-verified with Paga on the server (the browser's word isn't trusted).
+ * and the account is re-verified with the provider on the server (the browser's word isn't trusted).
  */
 export async function savePayoutAccountAction(input: { bankUUID: string; accountNumber: string; password: string }): Promise<Result<{ accountName: string }>> {
   const me = await requireOrganiser();
@@ -70,7 +68,7 @@ export async function withdrawAction(collectionId: string, amount: number): Prom
   try {
     const payout = await requestPayout({ organiserId: me.id, collectionId: String(collectionId), amount: Number(amount), appUrl: await appUrl() });
     revalidatePath("/", "layout");
-    if (payout.status === "failed") return { ok: false, error: `Paga couldn’t complete the payout: ${payout.message ?? "unknown error"}. No money left your balance.` };
+    if (payout.status === "failed") return { ok: false, error: `Bachs couldn’t complete the payout: ${payout.message ?? "unknown error"}. No money left your balance.` };
     return { ok: true, data: payout };
   } catch (e) {
     if (e instanceof PayoutError) return { ok: false, error: e.message };
@@ -87,7 +85,7 @@ export async function refreshPayoutAction(reference: string): Promise<Result<Pay
   return { ok: true, data: p };
 }
 
-/** Look up a contributor's bank account name with Paga before refunding to it. */
+/** Look up a contributor's bank account name with the provider before refunding to it. */
 export async function verifyRecipientAction(bankUUID: string, accountNumber: string, name: string): Promise<Result<{ accountName: string; bankName: string }>> {
   await requireOrganiser();
   try {
@@ -98,11 +96,11 @@ export async function verifyRecipientAction(bankUUID: string, accountNumber: str
     return { ok: true, data: { accountName: r.accountName, bankName: bank.name } };
   } catch (e) {
     console.error("[refund] validate failed", e);
-    return { ok: false, error: "We couldn’t reach Paga to check that account. Please try again." };
+    return { ok: false, error: `We couldn’t reach Bachs to check that account. Please try again.` };
   }
 }
 
-/** Refund a payment to the contributor through Paga. The organiser's password is required. */
+/** Refund a payment to the contributor through the provider. The organiser's password is required. */
 export async function refundAction(input: {
   collectionId: string;
   transactionReference: string;
@@ -125,7 +123,7 @@ export async function refundAction(input: {
       appUrl: await appUrl(),
     });
     revalidatePath("/", "layout");
-    if (p.status === "failed") return { ok: false, error: `Paga couldn’t send the refund: ${p.message ?? "unknown error"}. No money left your balance.` };
+    if (p.status === "failed") return { ok: false, error: `Bachs couldn’t send the refund: ${p.message ?? "unknown error"}. No money left your balance.` };
     return { ok: true, data: p };
   } catch (e) {
     if (e instanceof PayoutError) return { ok: false, error: e.message };

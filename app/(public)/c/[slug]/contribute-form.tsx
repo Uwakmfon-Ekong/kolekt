@@ -116,7 +116,7 @@ export default function ContributeForm({ collection, progress, supporters }: { c
             )}
             {supporters.length > 0 && (
               <div>
-                <p className="flex items-center gap-1.5 text-xs font-bold text-muted"><Icon name="shield" className="h-3.5 w-3.5 text-primary" /> Recent contributors · verified by Paga</p>
+                <p className="flex items-center gap-1.5 text-xs font-bold text-muted"><Icon name="shield" className="h-3.5 w-3.5 text-primary" /> Recent contributors · verified</p>
                 <ul className="mt-2.5 flex flex-wrap gap-2">
                   {supporters.map((s, i) => (
                     <li key={i} className="inline-flex items-center gap-1.5 rounded-full bg-card/70 py-1 pl-1 pr-3 text-xs font-semibold">
@@ -160,7 +160,7 @@ export default function ContributeForm({ collection, progress, supporters }: { c
               {!fixed && <label className="block"><span className="mb-1.5 block text-xs font-bold">Contribution amount (₦) *</span><input required inputMode="numeric" value={values.amount || ""} onChange={(e) => setValues((v) => ({ ...v, amount: e.target.value.replace(/\D/g, "") }))} placeholder={collection.minimumContribution ? `Minimum ${naira(collection.minimumContribution)}` : "Enter amount"} className="h-12 w-full rounded-xl border border-card bg-bg px-3.5 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" /></label>}
               <button type="submit" disabled={busy} aria-busy={busy || undefined} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3.5 text-sm font-bold text-white shadow-cta transition hover:bg-primary-dark disabled:opacity-80">{busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Getting your account number…</> : <>{fixed ? `Pay ${naira(payNow)}` : "Continue to payment"} <Icon name="chevron" className="h-4 w-4" /></>}</button>
               {message && <p role="alert" className="rounded-xl bg-[#C2344D]/8 p-3 text-xs font-medium leading-relaxed text-[#C2344D]">{message}</p>}
-              <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-muted"><Icon name="shield" className="h-3.5 w-3.5 text-primary" /> Secured by Paga · no account or app needed</p>
+              <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-muted"><Icon name="shield" className="h-3.5 w-3.5 text-primary" /> Secured · no account or app needed</p>
             </form>
           </div>
         </article>

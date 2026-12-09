@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { getDb, one, q } from "./db";
-import { businessMode, depositToBank, getBanks, operationStatus, validateAccount } from "./paga-business";
+import { bachsMode as payoutMode, depositToBank, getBanks, operationStatus, validateAccount } from "./bachs";
 
 export class PayoutError extends Error {}
 
@@ -70,7 +70,7 @@ export async function listPayouts(collectionId: string): Promise<Payout[]> {
 }
 
 /**
- * Withdraw from a collection to the organiser's saved (Paga-verified) bank account.
+ * Withdraw from a collection to the organiser's saved (Bachs-verified) bank account.
  * The amount is reserved under a row lock first, so two clicks or two tabs can never
  * pay out more than was collected.
  */
@@ -102,7 +102,7 @@ export async function requestPayout(input: { organiserId: string; collectionId: 
     await tx.query(
       `insert into payouts (organiser_id, collection_id, reference, amount, status, bank_name, account_number, account_name, provider_mode)
        values ($1,$2,$3,$4,'processing',$5,$6,$7,$8)`,
-      [input.organiserId, c.id, reference, amount, acct.payout_bank_name, acct.payout_account_number, acct.payout_account_name, businessMode()],
+      [input.organiserId, c.id, reference, amount, acct.payout_bank_name, acct.payout_account_number, acct.payout_account_name, payoutMode()],
     );
     return c;
   });
@@ -115,7 +115,6 @@ export async function requestPayout(input: { organiserId: string; collectionId: 
       accountNumber: acct.payout_account_number,
       recipientName: acct.payout_account_name,
       remarks: `Kolekt payout: ${reserved.title}`,
-      callbackUrl: `${input.appUrl}/api/webhooks/paga-payout`,
     });
     if (r.status === "failed") {
       await q("update payouts set status = 'failed', message = $2, updated_at = now() where reference = $1", [reference, r.message]);
@@ -126,15 +125,15 @@ export async function requestPayout(input: { organiserId: string; collectionId: 
       );
     }
   } catch (e) {
-    // We don't know whether Paga received it, so the money stays reserved until a status check settles it.
+    // We don't know whether Bachs received it, so the money stays reserved until a status check settles it.
     console.error("[payout] depositToBank failed", reference, e);
-    await q("update payouts set message = $2, updated_at = now() where reference = $1", [reference, "Confirming with Paga…"]);
+    await q("update payouts set message = $2, updated_at = now() where reference = $1", [reference, "Confirming with Bachs…"]);
   }
   const row = await one<PayoutRow>("select * from payouts where reference = $1", [reference]);
   return toPayout(row!);
 }
 
-/** Settle a payout that's still "processing" by asking Paga. */
+/** Settle a payout that's still "processing" by asking Bachs. */
 export async function refreshPayout(organiserId: string, reference: string): Promise<Payout | null> {
   const row = await one<PayoutRow>("select * from payouts where reference = $1 and organiser_id = $2", [reference, organiserId]);
   if (!row) return null;
@@ -152,8 +151,8 @@ export async function refreshPayout(organiserId: string, reference: string): Pro
 }
 
 /**
- * Refund (part of) a verified payment to the contributor's bank account through Paga.
- * Same safety as withdrawals: the account holder's name comes from Paga, the amount is
+ * Refund (part of) a verified payment to the contributor's bank account through Bachs.
+ * Same safety as withdrawals: the account holder's name comes from Bachs, the amount is
  * reserved under a row lock, and a payment can never be refunded for more than it was.
  */
 export async function requestRefund(input: {
@@ -208,7 +207,7 @@ export async function requestRefund(input: {
     await tx.query(
       `insert into payouts (organiser_id, collection_id, reference, amount, status, bank_name, account_number, account_name, provider_mode, kind, transaction_reference)
        values ($1,$2,$3,$4,'processing',$5,$6,$7,$8,'refund',$9)`,
-      [input.organiserId, c.id, reference, amount, bank.name, accountNumber, check.accountName, businessMode(), input.transactionReference],
+      [input.organiserId, c.id, reference, amount, bank.name, accountNumber, check.accountName, payoutMode(), input.transactionReference],
     );
     return c.title;
   });
@@ -221,7 +220,6 @@ export async function requestRefund(input: {
       accountNumber,
       recipientName: check.accountName,
       remarks: `Kolekt refund: ${title}`,
-      callbackUrl: `${input.appUrl}/api/webhooks/paga-payout`,
     });
     if (r.status === "failed") {
       await q("update payouts set status = 'failed', message = $2, updated_at = now() where reference = $1", [reference, r.message]);
@@ -233,7 +231,7 @@ export async function requestRefund(input: {
     }
   } catch (e) {
     console.error("[refund] depositToBank failed", reference, e);
-    await q("update payouts set message = $2, updated_at = now() where reference = $1", [reference, "Confirming with Paga…"]);
+    await q("update payouts set message = $2, updated_at = now() where reference = $1", [reference, "Confirming with Bachs…"]);
   }
   return toPayout((await one<PayoutRow>("select * from payouts where reference = $1", [reference]))!);
 }

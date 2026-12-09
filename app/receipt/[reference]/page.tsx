@@ -36,22 +36,23 @@ export default async function ReceiptPage({ params }: { params: Promise<{ refere
     .slice(0, 4)
     .map(([k, v]) => [k, /email|phone|matric|reg|member|id/i.test(k) ? mask(v) : v] as [string, string]);
 
+  const via = t.payment_method?.includes("BACHS") ? "Bachs" : "Paga";
   const rows: [string, string][] = [
     ["Paid by", t.payer_name],
     ...extras,
     ["For", t.title],
     ["Collected by", t.organisation || t.organiser_name],
     ["Date", fmt(t.verified_at)],
-    ["Method", t.payment_method?.includes("CHECKOUT") ? "Paga Checkout" : t.payment_method?.includes("USSD") ? "USSD via Paga" : "Bank transfer via Paga"],
+    ["Method", via === "Bachs" ? "Bank transfer via Bachs" : t.payment_method?.includes("CHECKOUT") ? "Paga Checkout" : t.payment_method?.includes("USSD") ? "USSD via Paga" : "Bank transfer via Paga"],
     ...(t.collection_type === "fixed" && t.allow_part_payments && t.fixed_amount
       ? ([
           ["Paid so far", `${naira(Number(t.paid_to_date ?? t.amount))} of ${naira(Number(t.fixed_amount))}`],
           ["Balance", Number(t.paid_to_date ?? 0) >= Number(t.fixed_amount) ? "Fully paid ✓" : naira(Number(t.fixed_amount) - Number(t.paid_to_date ?? t.amount))],
         ] as [string, string][])
       : []),
-    ...(Number(t.refunded ?? 0) > 0 ? ([["Refunded", `${naira(Number(t.refunded))} via Paga`]] as [string, string][]) : []),
+    ...(Number(t.refunded ?? 0) > 0 ? ([["Refunded", `${naira(Number(t.refunded))} via ${via}`]] as [string, string][]) : []),
     ["Kolekt reference", t.reference],
-    ...(t.provider_reference ? [["Paga reference", t.provider_reference] as [string, string]] : []),
+    ...(t.provider_reference ? [[`${via} reference`, t.provider_reference] as [string, string]] : []),
   ];
 
   return (
@@ -79,7 +80,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ refere
           <p className="flex gap-2 border-t border-dashed border-card px-6 py-4 text-xs leading-relaxed text-muted">
             <Icon name="shield" className="h-4 w-4 flex-none text-primary" />
             <span>
-              Kolekt confirmed this payment directly with Paga, not from a screenshot. Your organiser can see it against your name.
+              Kolekt confirmed this payment directly with {via}, not from a screenshot. Your organiser can see it against your name.
               {t.provider_mode === "mock" && " (Demo receipt: no real money was moved.)"}
             </span>
           </p>

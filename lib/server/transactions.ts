@@ -1,6 +1,6 @@
 import "server-only";
 import { one } from "./db";
-import type { PaymentInstructions } from "./paga";
+import type { PaymentInstructions } from "./bachs";
 
 export type TxView = {
   reference: string;

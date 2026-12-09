@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!c) return { title: "Collection not found · Kolekt" };
   return {
     title: `${c.title} · Kolekt`,
-    description: `Contribute to ${c.title}${c.organisation ? ` by ${c.organisation}` : ""}. Pay securely with Paga, no account needed.`,
+    description: `Contribute to ${c.title}${c.organisation ? ` by ${c.organisation}` : ""}. Pay securely, no account needed.`,
   };
 }
 

@@ -74,13 +74,13 @@ create table if not exists payment_events (
   received_at timestamptz not null default now()
 );
 
--- Where an organiser's money is paid out (verified with Paga before it's saved).
+-- Where an organiser's money is paid out (verified with Bachs before it's saved).
 alter table organisers add column if not exists payout_bank_uuid text;
 alter table organisers add column if not exists payout_bank_name text;
 alter table organisers add column if not exists payout_account_number text;
 alter table organisers add column if not exists payout_account_name text;
 
--- Withdrawals from a collection to the organiser's bank account (Paga Business API depositToBank).
+-- Withdrawals from a collection to the organiser's bank account (Bachs payouts).
 create table if not exists payouts (
   id uuid primary key default gen_random_uuid(),
   organiser_id uuid not null references organisers(id) on delete cascade,
@@ -99,7 +99,7 @@ create table if not exists payouts (
   updated_at timestamptz not null default now()
 );
 create index if not exists payouts_collection_idx on payouts(collection_id);
--- Refunds to contributors go through the same Paga deposit-to-bank flow as withdrawals.
+-- Refunds to contributors go through the same Bachs payout flow as withdrawals.
 alter table payouts add column if not exists kind text not null default 'withdrawal';
 alter table payouts add column if not exists transaction_reference text;
 create index if not exists payouts_tx_ref_idx on payouts(transaction_reference);
@@ -124,10 +124,3 @@ alter table collections add column if not exists show_public_names boolean not n
 alter table collections add column if not exists allow_part_payments boolean not null default false;
 alter table collections add column if not exists optional_fields jsonb not null default '[]'::jsonb;
 
--- Only used in demo mode: stands in for Paga's ledger so the verification step can be "queried".
-create table if not exists mock_paga_payments (
-  id uuid primary key default gen_random_uuid(),
-  reference text not null,
-  amount numeric(14,2) not null,
-  created_at timestamptz not null default now()
-);

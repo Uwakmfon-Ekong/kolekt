@@ -11,7 +11,7 @@ import { useApp } from "@/lib/create-collection";
 
 type Bank = { name: string; uuid: string };
 
-/** Where collected money is paid out. The account name comes from Paga, never from what's typed. */
+/** Where collected money is paid out. The account name comes from the payment provider, never from what's typed. */
 export default function PayoutAccountCard({ account }: { account: PayoutAccount | null | undefined }) {
   const { refresh } = useApp();
   const [editing, setEditing] = useState(false);
@@ -59,7 +59,7 @@ export default function PayoutAccountCard({ account }: { account: PayoutAccount 
         <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-card text-primary"><Icon name="wallet" className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-bold">Payout account</h2>
-          <p className="mt-0.5 text-sm text-muted">Where Kolekt pays out what you collect, through Paga.</p>
+          <p className="mt-0.5 text-sm text-muted">Where Kolekt pays out what you collect, securely.</p>
         </div>
         {!editing && (
           <button onClick={() => setEditing(true)} className="flex-none rounded-xl bg-card px-3.5 py-2 text-xs font-bold text-primary transition hover:bg-accent/30">
@@ -101,7 +101,7 @@ export default function PayoutAccountCard({ account }: { account: PayoutAccount 
                 <Icon name="check" className="h-5 w-5 flex-none text-[#23885A]" width={2.6} />
                 <div className="min-w-0 text-sm">
                   <p className="font-bold">{verified.accountName}</p>
-                  <p className="text-xs text-muted">{verified.bankName} · confirmed by Paga</p>
+                  <p className="text-xs text-muted">{verified.bankName} · name confirmed</p>
                 </div>
               </div>
               <Field id="payout-password" label="Your Kolekt password" type="password" autoComplete="current-password"
