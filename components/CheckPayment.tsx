@@ -89,7 +89,7 @@ export default function CheckPayment({ slug, idLabel, defaultOpen = false }: { s
                   <Icon name="check" className="h-4 w-4 flex-none text-[#23885A]" width={3} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">{naira(p.amount)}{p.refunded > 0 && <span className="font-medium text-muted"> · {naira(p.refunded)} refunded</span>}</span>
-                    <span className="block text-[11px] text-muted">{when(p.paidAt)} · verified by Paga</span>
+                    <span className="block text-[11px] text-muted">{when(p.paidAt)} · verified</span>
                   </span>
                   <a href={`/receipt/${p.reference}`} target="_blank" rel="noreferrer" className="flex-none text-xs font-bold text-primary hover:underline">Receipt</a>
                 </li>

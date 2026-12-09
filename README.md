@@ -1,8 +1,8 @@
 # Kolekt
 
-**Group payments, minus the wahala.** Collect dues, levies and contributions with one link. Every payment is verified with **Paga** and matched to the right person. No screenshots, no spreadsheets.
+**Group payments, minus the wahala.** Collect dues, levies and contributions with one link. Every payment is verified with **Bachs** and matched to the right person. No screenshots, no spreadsheets.
 
-Built for the **Tech Ignite '26 Shipathon: Build With Paga** · Made in Akwa Ibom.
+Built for the **Cleva x Tether Future of Payments Hackathon** · Made in Akwa Ibom.
 
 ---
 
@@ -10,59 +10,59 @@ Built for the **Tech Ignite '26 Shipathon: Build With Paga** · Made in Akwa Ibo
 
 1. **Create.** An organiser (course rep, treasurer, event planner) signs up and creates a collection in four steps: details, fixed or flexible amount, the information contributors must give (name, matric number, phone…), then preview and publish.
 2. **Share.** Kolekt gives the collection a public link and QR code, ready for WhatsApp.
-3. **Pay.** A contributor opens the link, fills in the details and gets **their own one-time Paga account number** to transfer to from any bank app (or by USSD). No account, no app.
-4. **Verify.** When the money lands, Paga notifies Kolekt. Kolekt checks the notification's signature, confirms the payment with Paga's ledger, and only then marks it paid. The contributor gets a receipt; the organiser sees the name, amount and time on their dashboard immediately.
-5. **Withdraw.** The organiser saves a bank account (Paga confirms the account name) and withdraws what they've collected straight to it.
+3. **Pay.** A contributor opens the link, fills in the details and pays on their own secure **Bachs checkout** (bank transfer by default). No account, no app.
+4. **Verify.** When the money lands, Bachs notifies Kolekt. Kolekt checks the webhook's signature, re-reads the payment from Bachs, and only then marks it paid. The contributor gets a receipt; the organiser sees the name, amount and time on their dashboard immediately.
+5. **Withdraw.** The organiser saves a bank account (Bachs confirms the account name) and withdraws what they've collected straight to it.
 
-## Paga integration
+## Bachs integration
 
-Kolekt uses two Paga APIs:
+Kolekt uses the official `@bachs/sdk` for everything. All of it lives in `lib/server/bachs.ts`.
 
-| API | Used for | Code |
-|---|---|---|
-| **Collect API** | Receiving contributions: one-time account numbers, payment notifications, ledger checks | `lib/server/paga.ts` |
-| **Business REST API** | Paying organisers and refunding contributors: bank list, account-name check, deposit to bank, payout status | `lib/server/paga-business.ts` |
+| Bachs resource | Used for |
+|---|---|
+| Checkout sessions | Receiving contributions: a hosted checkout per payment, created with our own reference |
+| Banks, account resolution | Bank list and the account-holder name check |
+| Payout destinations, payouts | Paying organisers and refunding contributors |
+| Balances | Health check at `/api/bachs-check` |
 
-### Receiving money (Collect API)
+### Receiving money
 
 ```
 Contributor submits the form
   └─▶ Kolekt creates a pending transaction with an unguessable reference (KLK-…)
-  └─▶ POST /paymentRequest to Paga          (Basic auth + SHA-512 hash header)
-        ◀── one-time account number, USSD code, Paga wallet link
+  └─▶ Bachs checkout session created        ◀── hosted checkout URL
+Contributor pays on Bachs, then returns to /pay/:ref
 
-Contributor transfers from any bank app
-
-Paga ──▶ POST /api/webhooks/paga
-           1. Check the SHA-512 hash              forged notifications are rejected (401)
-           2. De-duplicate on notificationId      Paga retries; money is counted once
-           3. POST /history to Paga               count it only if Paga's ledger shows it
+Bachs ──▶ POST /api/webhooks/bachs
+           1. Check the signature on the raw body   forged or stale events are rejected (401)
+           2. De-duplicate on the event id          Bachs retries; money is counted once
+           3. Re-read the checkout from Bachs       count it only if the charge succeeded for the exact NGN amount
            4. Lock the row and settle exactly once; flag a second payment from the same person
 
-The payment page polls /api/pay/:ref/status. If a notification is ever lost,
-the poll re-checks Paga directly, so nobody is stuck on "waiting".
+The payment page polls /api/pay/:ref/status. If a webhook is ever lost,
+the poll re-checks Bachs directly, so nobody is stuck on "waiting".
 ```
 
-### Paying out (Business REST API)
+### Paying out
 
 ```
 Organiser picks a bank and types an account number
-  └─▶ getBanks + validateDepositToBank      Paga returns the real account holder's name
-  └─▶ organiser confirms with their password  the server re-checks the account with Paga, then saves it
+  └─▶ Bachs resolves the account holder's name
+  └─▶ organiser confirms with their password  the server re-checks the account, then saves it
 
 Organiser withdraws from a collection
   └─▶ amount reserved under a row lock       can never pay out more than was collected, even with two tabs
-  └─▶ depositToBank (with statusCallbackUrl)
-Paga ──▶ POST /api/webhooks/paga-payout       x-paga-hash checked; status set to Paid or Failed
-       (or "Check" in the app → getOperationStatus)
+  └─▶ Bachs payout to the saved destination
+Bachs ──▶ POST /api/webhooks/bachs            payout re-read from Bachs; status set to Paid or Failed
+       (or "Check" in the app)
 ```
 
 **Tested safety behaviour**
 
 | Scenario | Result |
 |---|---|
-| Notification with a forged hash | Rejected with 401; the payment stays pending |
-| Same notification delivered twice | Acknowledged both times, counted once |
+| Webhook with a forged or stale signature | Rejected with 401; the payment stays pending |
+| Same webhook delivered twice | Acknowledged both times, counted once |
 | Same student tries to pay a fixed collection again after paying in full (even typing `csc 2021 014` vs `CSC/2021/014`) | Refused at checkout ("already paid the full amount") |
 | Two open payment requests from the same student both get paid | The extra payment is flagged "Paid twice" for the organiser |
 | Part payment larger than the student's remaining balance | Refused ("You have ₦3,500 left to pay") |
@@ -72,8 +72,9 @@ Paga ──▶ POST /api/webhooks/paga-payout       x-paga-hash checked; status 
 | Browser lands on a success page | Never marks anything paid; only server-side verification does |
 | Receipt or payment page for an unknown reference | 404 |
 | Withdrawing more than the collection's balance | Refused |
-| Saving a payout account with the wrong password, or an account Paga can't find | Refused |
-| Payout notification with a missing or wrong hash | Rejected with 401 |
+| Saving a payout account with the wrong password, or an account Bachs can't resolve | Refused |
+| Underpaid payment | Not counted; stays pending for review |
+| `checkout.expired` event, then a payment completes | Still counted; expiry never closes a payment |
 | Class list with a header row, serial numbers or a repeated person | Header and numbers ignored; the repeat is skipped |
 
 ## Features
@@ -88,58 +89,54 @@ Paga ──▶ POST /api/webhooks/paga-payout       x-paga-hash checked; status 
 - Collection overview: total collected, unique contributors, fully/part paid and outstanding balance. Dashboard totals include unique contributors and what's still owed.
 - **Notifications page** for verified payments, possible repeat payments and withdrawals (paid, processing or failed), with unread markers.
 - Delete a collection before anyone has paid (afterwards it can only be closed).
-- **Refunds through Paga:** refund a repeat payment or an overpayment straight to the contributor's bank account from their profile. Paga confirms the account holder's name first, the organiser's password is required, and balances, receipts and notifications update.
+- **Refunds through Bachs:** refund a repeat payment or an overpayment straight to the contributor's bank account from their profile. Bachs confirms the account holder's name first, the organiser's password is required, and balances, receipts and notifications update.
 - Collection page with every verified contribution, receipts, **CSV export**, WhatsApp sharing, a **QR code**, edit, close and reopen.
-- **Class list (paid / unpaid):** paste or upload a list of names, matric numbers and phone numbers. Kolekt ticks people off as Paga confirms each payment, matching by ID even when it's typed differently (`csc 2021 014` vs `CSC/2021/014`) and falling back to the name. Unpaid, Paid and "Not on list" tabs, with search.
+- **Class list (paid / unpaid):** paste or upload a list of names, matric numbers and phone numbers. Kolekt ticks people off as Bachs confirms each payment, matching by ID even when it's typed differently (`csc 2021 014` vs `CSC/2021/014`) and falling back to the name. Unpaid, Paid and "Not on list" tabs, with search.
 - **WhatsApp reminders:** one tap creates a group message listing who still owes, with the link and deadline. People with a phone number on the list get their own "Remind" button.
 - **Live public progress:** the payment page shows "X of Y have paid" and recent contributors (first name and last initial, never amounts), and refreshes by itself. Organisers can hide the names.
-- **Payouts:** a Paga-verified bank account (password required to change it) and one-tap withdrawals with a payout history.
+- **Payouts:** a Bachs-verified bank account (password required to change it) and one-tap withdrawals with a payout history.
 - Reports across all collections, including what's been paid out.
 
 **Contributors**
-- No account and no app: name and details, then transfer.
-- A one-time account number, plus USSD and Paga wallet options when Paga provides them.
+- No account and no app: name and details, then pay.
+- Pay on Bachs' secure hosted checkout, then come straight back.
 - The page confirms the payment by itself, then shows a **verified receipt** (IDs and contact details partly hidden).
 - **Check my payment:** type the matric number (or phone/email) you paid with to see what's been received, your balance, refunds and your receipts, or reopen a payment that's still waiting.
 
 ## Getting started
 
-Requires **Node.js 20+**.
+Requires **Node.js 22+** (needed by the Bachs SDK).
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
 ```
 
-With no configuration, Kolekt runs in **demo mode**:
-- Data is stored in a built-in database in `./.data` (delete the folder to start fresh).
-- Paga is simulated through the real code path. On the payment page, **Simulate bank transfer** sends a hash-signed Paga notification to the real webhook, which verifies it before anything is counted.
+Data is stored in a built-in database in `./.data` (delete the folder to start fresh) unless `DATABASE_URL` is set.
 
-## Connecting to Paga (sandbox)
+## Connecting to Bachs (sandbox)
 
-1. Create a sandbox business account at **https://beta-business.paga.com** and copy your **public key**, **secret key** and **hash key**.
-2. Make the app reachable from the internet so Paga can send notifications: deploy it (below), or run `ngrok http 3000` locally.
+Without a Bachs key, the app runs but **payments are switched off**.
+
+1. Get a Bachs **sandbox API key** (`sk_sandbox_...`) and a **webhook signing secret** from the Bachs dashboard.
+2. Make the app reachable from the internet (deploy it, or run `ngrok http 3000`). Bachs rejects localhost redirect and webhook URLs.
 3. Copy `.env.example` to `.env.local` and fill in:
    ```env
-   PAGA_PUBLIC_KEY=...
-   PAGA_SECRET_KEY=...
-   PAGA_HASH_KEY=...
-   PAGA_ENV=sandbox
-   APP_URL=https://your-app.vercel.app
+   BACHS_API_KEY=sk_sandbox_...
+   BACHS_WEBHOOK_SECRET=...
+   APP_URL=https://your-public-url
    ```
-   For payouts, also add the Business API credentials (`PAGA_BUSINESS_PUBLIC_KEY`, `PAGA_BUSINESS_PASSWORD`, `PAGA_BUSINESS_HASH_KEY`). Paga asks you to whitelist your server's IP address for the Business API.
-4. Restart the app. The demo banner disappears and payments go to Paga's sandbox. Pay a generated account number with Paga's **Bank Transfer Simulator**: https://qa-developer-portal.paga.com/simulate/inbound-bank-deposit
+4. In the Bachs dashboard, add the webhook `${APP_URL}/api/webhooks/bachs` and subscribe it to `checkout.completed`, `collection.succeeded`, `collection.failed`, `checkout.expired` and the payout result events.
+5. Log in, then open `/api/bachs-check`. It tests the key and shows your Bachs balances. **You need an NGN balance** for NGN withdrawals and refunds to work.
+6. Going live is a key swap (`sk_live_...`).
 
-<details>
-<summary><b>Three things to confirm in the sandbox</b></summary>
+Notes:
 
-Paga's docs leave a few details open. Each is a small change in `lib/server/paga.ts` if the sandbox behaves differently.
-
-- **Ledger check.** `verifyPayment()` calls `/history` with our reference and treats `action: PAYMENT` with status `SUCCESSFUL` or `PAID_NOT_SETTLED` as paid.
-- **Notification hash.** Built from `notificationId + statusCode + externalReferenceNumber + state + outstandingBalance + hashKey` (the `x-paga-hash` header style is also accepted). If real notifications get a 401, check the server log.
-- **Payer contact.** Paga wants a payer email or phone number. Kolekt sends the contributor's own if the collection asks for it, otherwise `PAGA_PAYER_EMAIL`. Messages to payers are suppressed.
-
-</details>
+- A payment counts only when Bachs itself says the charge is `succeeded` for the exact NGN amount. The webhook only triggers that check; the redirect back to Kolekt never counts as proof. Underpaid and overpaid payments stay unpaid for you to review in Bachs.
+- `checkout.expired` and `collection.failed` are not final (Bachs can still complete a payment after expiry), so Kolekt never closes a payment from them.
+- The saved bank value is a Bachs bank **code**. Bachs has no per-contributor account number: each contributor gets their own checkout instead.
+- Payouts are not escrow: Bachs pays out of your own NGN balance.
+- Receipts for older payments made through a previous provider still display correctly.
 
 ## Deploying (Supabase + Vercel)
 
@@ -155,17 +152,16 @@ app/
 ├── (app)/                        organiser screens: dashboard, collections (+ contributors), notifications, reports, profile
 ├── (flow)/collections/create/…   4-step create wizard → publish (app/actions/collections.ts)
 ├── (public)/c/[slug]/            public collection page → checkout (app/actions/checkout.ts)
-├── pay/[reference]/              account number + live payment status
+├── pay/[reference]/              Bachs checkout link + live payment status
 ├── receipt/[reference]/          verified receipt
 └── api/
-    ├── webhooks/paga/            Paga payment notification endpoint
-    ├── webhooks/paga-payout/     Paga deposit-to-bank (payout) notification endpoint
-    ├── pay/[reference]/status/   payment status polling (re-checks Paga if needed)
+    ├── webhooks/bachs/           Bachs payment and payout webhook endpoint
+    ├── bachs-check/              login-only health check: key, balances, webhook URL
+    ├── pay/[reference]/status/   payment status polling (re-checks Bachs if needed)
     ├── collections/[id]/report/  CSV and Excel exports (payments or contributors)
-    ├── auth/signout/             clears the session
-    └── dev/simulate-transfer/    demo-mode transfer simulator
+    └── auth/signout/             clears the session
 lib/
-├── server/                       server-only: db, schema, auth, paga, paga-business, payments, payouts, collections
+├── server/                       server-only: db, schema, auth, bachs, payments, payouts, collections
 ├── create-collection.tsx         client state: wizard draft (browser) + organiser data (from the server)
 └── data.ts                       shared types and formatters
 middleware.ts                     sends signed-out visitors to /login

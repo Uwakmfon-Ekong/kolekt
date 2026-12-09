@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Logo from "@/components/Logo";
-import { pagaMode } from "@/lib/server/paga";
 import { settleTransaction } from "@/lib/server/payments";
 import { getTransaction } from "@/lib/server/transactions";
 import PayScreen from "./pay-screen";
@@ -21,11 +20,11 @@ export default async function PayPage({
   let t = await getTransaction(reference);
   if (!t) notFound();
 
-  // Back from Paga Checkout (?charge_reference=…&status_code=0). The query string proves nothing,
-  // so confirm with Paga right away; settleTransaction only counts it if Paga's verify agrees.
-  if (t.status === "pending" && sp.status_code === "0") {
+  // Back from Bachs' hosted checkout (our ?returned=1). The query string proves nothing, so confirm with Bachs
+  // right away; settleTransaction only counts it if Bachs' own record agrees.
+  if (t.status === "pending" && sp.returned === "1") {
     try {
-      await settleTransaction(reference, { paymentMethod: "PAGA_CHECKOUT" });
+      await settleTransaction(reference, { paymentMethod: "BACHS_BANK_TRANSFER" });
       t = (await getTransaction(reference)) ?? t;
     } catch (e) {
       console.error("[pay] checkout return: settle failed", reference, e);
@@ -54,7 +53,6 @@ export default async function PayPage({
           amount={Number(i?.amountToPay ?? t.amount_to_pay ?? t.amount)}
           instructions={i}
           initialStatus={expired && t.status === "pending" ? "expired" : t.status}
-          mode={pagaMode()}
         />
       </div>
     </main>

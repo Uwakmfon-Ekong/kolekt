@@ -62,8 +62,7 @@ async function createPostgres(url: string): Promise<Db> {
 async function ensureSchema(sql: import("postgres").Sql) {
   // The newest objects in SCHEMA_SQL. Update this check when adding to the schema.
   const [r] = await sql.unsafe<{ ok: boolean }[]>(
-    `select to_regclass('mock_paga_payments') is not null
-        and exists (select 1 from information_schema.columns
+    `select exists (select 1 from information_schema.columns
                      where table_schema = current_schema() and table_name = 'collections' and column_name = 'optional_fields') as ok`,
   );
   if (r?.ok) return;

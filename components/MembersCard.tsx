@@ -144,7 +144,7 @@ export default function MembersCard({ collection, status }: { collection: Collec
           <div className="mt-4 rounded-2xl border border-dashed border-accent bg-card/40 p-5 text-center">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white text-primary"><Icon name="users" className="h-6 w-6" /></span>
             <p className="mt-3 text-sm font-bold">Add your class list</p>
-            <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">Paste names (and matric numbers) and Kolekt ticks people off as Paga confirms their payments.</p>
+            <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">Paste names (and matric numbers) and Kolekt ticks people off as each payment is confirmed.</p>
             <Button size="md" className="mx-auto mt-4 max-w-[220px]" onClick={() => setEditing(true)}><Icon name="plus" className="h-4 w-4" /> Add list</Button>
           </div>
         )

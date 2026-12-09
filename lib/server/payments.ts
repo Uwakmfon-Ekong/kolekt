@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { getDb, q } from "./db";
-import { pagaMode, requestPayment, verifyPayment, type PaymentInstructions } from "./paga";
+import { bachsConfigured, bachsMode, requestPayment, verifyPayment, type PaymentInstructions } from "./bachs";
 import { fields, getCollectionBySlug, isOpen, optionalFields } from "./collections";
 import { isEmail, isPhone, normalizeIdentifier } from "./utils";
 
@@ -23,8 +23,8 @@ const find = (values: Record<string, string>, re: RegExp) =>
 
 /**
  * Checkout. The contributor fills in the fields the organiser asked for (and an amount
- * for flexible collections). We create a pending transaction and a Paga payment request,
- * which gives the payer a one-time account number to transfer to.
+ * for flexible collections). We create a pending transaction and a Bachs checkout session,
+ * which gives the payer a Bachs hosted checkout page.
  */
 export async function startContribution(input: {
   slug: string;
@@ -32,6 +32,10 @@ export async function startContribution(input: {
   amount?: number;
   appUrl: string;
 }): Promise<{ reference: string }> {
+  if (!bachsConfigured()) {
+    console.error("[payments] BACHS_API_KEY is not set, so payments are switched off.");
+    throw new UserError("Payments aren’t available right now. Please try again later.");
+  }
   const c = await getCollectionBySlug(input.slug);
   if (!c) throw new UserError("This collection does not exist.");
   if (!isOpen(c)) throw new UserError("This collection is not accepting contributions right now.");
@@ -110,7 +114,7 @@ export async function startContribution(input: {
     `insert into transactions
        (collection_id, reference, amount, currency, payer_name, payer_email, payer_phone, payer_key, payer_details, provider_mode, expires_at)
      values ($1,$2,$3,'NGN',$4,$5,$6,$7,$8,$9,$10)`,
-    [c.id, reference, amount, name, email || null, phone || null, payerKey, JSON.stringify(values), pagaMode(), expiresAt.toISOString()],
+    [c.id, reference, amount, name, email || null, phone || null, payerKey, JSON.stringify(values), bachsMode(), expiresAt.toISOString()],
   );
 
   let instructions: PaymentInstructions;
@@ -119,17 +123,12 @@ export async function startContribution(input: {
       reference,
       amount,
       payerName: name,
-      // Paga needs a phone number or email for the payer. Messages are suppressed, so if the
-      // contributor gave neither we pass a configured operations address.
       payerPhone: phone || null,
-      payerEmail: email || (phone ? null : process.env.PAGA_PAYER_EMAIL || "payments@kolekt.app"),
-      payeeName: `${c.organisation || c.organiser_name || "Kolekt"} - ${c.title}`,
-      callbackUrl: `${input.appUrl}/api/webhooks/paga`,
+      payerEmail: email || null, // Bachs needs an email; with none, PAYER_EMAIL (or an operations address) is used
       redirectUrl: `${input.appUrl}/pay/${reference}`,
-      expiresAt,
     });
   } catch (e) {
-    console.error("[paga] paymentRequest failed", reference, e);
+    console.error("[payments] payment request failed", reference, e);
     await q("update transactions set status = 'failed' where reference = $1", [reference]);
     throw new UserError("We couldn't reach the payment provider. Please try again in a moment.");
   }
@@ -152,29 +151,26 @@ export type SettleResult =
 type TxLock = { id: string; status: string; collection_id: string; payer_key: string; collection_type: string; fixed_amount: number | null; amount: number; created_at: string };
 
 /**
- * Mark a transaction successful ONLY after Paga's ledger confirms the money.
+ * Mark a transaction successful ONLY after Bachs itself confirms the money.
  * Idempotent and race-safe: duplicate webhooks, retries and status polls can all
  * call this at the same time and the payment is still counted exactly once.
  */
 export async function settleTransaction(
   reference: string,
-  hints: { providerReference?: string; paymentMethod?: string; signedCallback?: boolean } = {},
+  hints: { providerReference?: string; paymentMethod?: string } = {},
 ): Promise<SettleResult> {
-  const [pre] = await q<{ status: string; created_at: string; amount: number; amount_to_pay: number | null }>(
-    "select status, created_at, amount, amount_to_pay from transactions where reference = $1",
+  const [pre] = await q<{ status: string; amount: number; amount_to_pay: number | null }>(
+    "select status, amount, amount_to_pay from transactions where reference = $1",
     [reference],
   );
   if (!pre) return { outcome: "not_found" };
   if (pre.status !== "pending") return { outcome: "already_final", status: pre.status };
 
   // The network call happens outside the database transaction, so no row lock is held during I/O.
-  // The amount is checked too: Checkout's verify must report exactly what the contributor was asked to pay.
-  const v = await verifyPayment(reference, new Date(pre.created_at), Number(pre.amount_to_pay ?? pre.amount));
-  // If Paga's status lookups can't be reached at all, a PAYMENT_COMPLETE notification whose
-  // hash checked out (it can only come from Paga) is enough on its own. Polling never gets this pass.
-  const paid = v.paid || (v.unavailable === true && hints.signedCallback === true);
-  if (!paid) return { outcome: "not_paid", detail: v.detail };
-  if (!v.paid) console.warn("[paga] settled on the signed notification alone:", reference, v.detail);
+  // The amount is checked too: Bachs must report a succeeded payment for exactly what the contributor was asked to pay.
+  // A signed webhook alone never settles anything; it only triggers this check.
+  const v = await verifyPayment(reference, Number(pre.amount_to_pay ?? pre.amount));
+  if (!v.paid) return { outcome: "not_paid", detail: v.detail };
 
   const db = await getDb();
   return db.tx(async (tx) => {
@@ -207,7 +203,7 @@ export async function settleTransaction(
               provider_reference = coalesce($3, provider_reference),
               payment_method = coalesce($4, payment_method, 'BANK_TRANSFER')
         where id = $1`,
-      [t.id, review, hints.providerReference ?? null, hints.paymentMethod ?? null],
+      [t.id, review, hints.providerReference ?? v.providerReference ?? null, hints.paymentMethod ?? null],
     );
     return { outcome: "settled", review } as const;
   });

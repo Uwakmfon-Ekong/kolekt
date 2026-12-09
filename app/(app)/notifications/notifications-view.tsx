@@ -56,7 +56,7 @@ export default function NotificationsView({ notices }: { notices: Notice[] }) {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-extrabold leading-tight tracking-tight">Notifications</h1>
-          <p className="mt-1 text-sm text-muted">{unread ? `${unread} new since your last visit` : "Payments verified by Paga and your withdrawals, as they happen."}</p>
+          <p className="mt-1 text-sm text-muted">{unread ? `${unread} new since your last visit` : "Verified payments and your withdrawals, as they happen."}</p>
         </div>
         <div className="flex gap-2" role="tablist" aria-label="Filter notifications">
           {([["all", "All"], ["payments", "Payments"], ["payouts", "Withdrawals & refunds"]] as const).map(([id, label]) => (

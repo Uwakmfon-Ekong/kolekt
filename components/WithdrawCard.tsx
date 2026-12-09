@@ -16,7 +16,7 @@ const statusStyle: Record<PayoutView["status"], string> = {
 };
 const statusLabel: Record<PayoutView["status"], string> = { successful: "Paid", processing: "Processing", failed: "Failed" };
 
-/** Withdraw a collection's balance to the organiser's verified bank account (Paga Business API). */
+/** Withdraw a collection's balance to the organiser's verified bank account. */
 export default function WithdrawCard({ collectionId, balance, payouts, account }: {
   collectionId: string; balance: Balance; payouts: PayoutView[]; account: PayoutAccount | null | undefined;
 }) {
@@ -46,7 +46,7 @@ export default function WithdrawCard({ collectionId, balance, payouts, account }
     <Card className="p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-sm font-bold">Withdraw</h2>
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted"><Icon name="shield" className="h-3.5 w-3.5 text-primary" /> Paid out by Paga</span>
+        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted"><Icon name="shield" className="h-3.5 w-3.5 text-primary" /> Paid out securely</span>
       </div>
       <p className="mt-3 text-xs font-semibold text-muted">Available to withdraw</p>
       <p className="mt-0.5 text-[26px] font-extrabold tracking-tight">{naira(balance.available)}</p>
@@ -59,7 +59,7 @@ export default function WithdrawCard({ collectionId, balance, payouts, account }
       {done && (
         <p role="status" className="mt-3 flex gap-2 rounded-2xl bg-[#2E9E6B]/8 p-3 text-xs font-medium leading-relaxed">
           <Icon name="check" className="h-4 w-4 flex-none text-[#23885A]" width={2.6} />
-          <span>{done.status === "successful" ? `${naira(done.amount)} sent to ${done.bankName} ${maskAccount(done.accountNumber)}.` : `${naira(done.amount)} is on its way. We’ll confirm with Paga.`}</span>
+          <span>{done.status === "successful" ? `${naira(done.amount)} sent to ${done.bankName} ${maskAccount(done.accountNumber)}.` : `${naira(done.amount)} is on its way. We’ll confirm it shortly.`}</span>
         </p>
       )}
 

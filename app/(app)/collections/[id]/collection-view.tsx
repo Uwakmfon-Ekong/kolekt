@@ -192,7 +192,7 @@ export default function CollectionView({ id, contributions, qr, balance, payouts
                           {p.name}
                           {p.flagged && <span className="rounded-full bg-[#E8A33D]/15 px-2 py-0.5 text-[10px] font-bold text-[#A86B12]">Paid twice</span>}
                         </p>
-                        <p className="text-xs text-muted">{timeAgo(p.paidAt)} · {methodLabel(p.method)} · <span className="inline-flex items-center gap-0.5 font-semibold text-[#23885A]"><Icon name="check" className="h-3 w-3" width={3} /> Verified by Paga</span></p>
+                        <p className="text-xs text-muted">{timeAgo(p.paidAt)} · {methodLabel(p.method)} · <span className="inline-flex items-center gap-0.5 font-semibold text-[#23885A]"><Icon name="check" className="h-3 w-3" width={3} /> Verified</span></p>
                       </div>
                       <a href={`/receipt/${p.reference}`} target="_blank" rel="noreferrer" className="text-right">
                         <p className="text-sm font-bold">{naira(p.amount)}</p>
