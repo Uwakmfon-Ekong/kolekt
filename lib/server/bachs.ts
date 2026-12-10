@@ -63,6 +63,11 @@ const isPublicUrl = (u: string) => !/^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[:
 /* ------------------------------------------------------------------ */
 /* 1. Collect                                                         */
 /* ------------------------------------------------------------------ */
+/** Kolekt's service fee, paid by the contributor on top of the contribution (₦). Set KOLEKT_SERVICE_FEE=0 to switch it off. */
+export function serviceFee(): number {
+  const n = Number(process.env.KOLEKT_SERVICE_FEE ?? 50);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 50;
+}
 
 export async function requestPayment(input: {
   reference: string;
@@ -81,7 +86,7 @@ export async function requestPayment(input: {
 
   const session = await bachs().checkoutSessions.create(
     {
-      pricing: { currency: "NGN", amount: money(input.amount), price_type: "fixed" },
+            pricing: { currency: "NGN", amount: money(input.amount + serviceFee()), price_type: "fixed" },
       customer: { email, name: input.payerName.slice(0, 60), ...(input.payerPhone ? { phone_number: input.payerPhone } : {}) },
       ...(methods.length ? { payment_method_types: methods } : {}),
       // Our reference is unique for ever, even after the checkout expires. Metadata is a second copy for webhooks.
@@ -97,7 +102,7 @@ export async function requestPayment(input: {
   );
 
   return {
-    amountToPay: input.amount,
+        amountToPay: Math.round((input.amount + serviceFee()) * 100) / 100,
     checkoutUrl: session.checkout_url,
     providerCheckoutId: session.checkout_id,
     expiresAt: new Date(session.expires_at).toISOString(),

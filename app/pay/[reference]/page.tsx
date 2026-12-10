@@ -51,6 +51,7 @@ export default async function PayPage({
           slug={t.slug}
           payerName={t.payer_name}
           amount={Number(i?.amountToPay ?? t.amount_to_pay ?? t.amount)}
+                    contribution={Number(t.amount)}
           instructions={i}
           initialStatus={expired && t.status === "pending" ? "expired" : t.status}
         />
