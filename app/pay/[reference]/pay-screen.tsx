@@ -17,6 +17,7 @@ export default function PayScreen(props: {
   slug: string;
   payerName: string;
   amount: number;
+    contribution: number;
   instructions: Instructions | null;
   initialStatus: string;
 }) {
@@ -84,6 +85,9 @@ export default function PayScreen(props: {
             <p className="relative text-sm font-medium text-white/80">Amount to pay</p>
             <p className="relative mt-1 text-[40px] font-extrabold leading-none tracking-tight">{naira(props.amount)}</p>
             <p className="relative mt-2 text-sm text-white/80">Paying as {props.payerName}</p>
+                        {props.amount > props.contribution && (
+              <p className="relative mt-1 text-xs text-white/70">{naira(props.contribution)} contribution + {naira(props.amount - props.contribution)} service fee</p>
+            )}
           </div>
           <div className="space-y-4 p-6">
             <a href={i.checkoutUrl} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-base font-bold text-white shadow-cta transition hover:bg-primary-dark">

@@ -12,7 +12,8 @@ export type PaymentInstructions = {
   expiresAt: string;
 };
 
-export type Verification = { paid: boolean; amountPaid: number; detail: string; providerReference?: string };
+/** `mismatch` = Bachs says money arrived, but not the exact amount we asked for (needs a human to look at it). */
+export type Verification = { paid: boolean; amountPaid: number; detail: string; providerReference?: string; mismatch?: boolean };
 export type Bank = { name: string; uuid: string }; // uuid holds the Bachs bank CODE
 export type AccountCheck = { ok: true; accountName: string; fee: number } | { ok: false; error: string };
 export type DepositResult =
@@ -64,6 +65,31 @@ const isPublicUrl = (u: string) => !/^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[:
 /* 1. Collect                                                         */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Kolekt's service fee, paid by the contributor on top of the contribution (₦):
+ * a flat part (KOLEKT_SERVICE_FEE, default 50) plus an optional percentage of the contribution
+ * (KOLEKT_SERVICE_FEE_PERCENT, default 0, e.g. 2 = 2%). It has to cover Bachs' collection and payout fees.
+ */
+export function serviceFee(contribution = 0): number {
+  const flat = Number(process.env.KOLEKT_SERVICE_FEE ?? 50);
+  const pct = Number(process.env.KOLEKT_SERVICE_FEE_PERCENT ?? 0);
+  const f = (Number.isFinite(flat) && flat >= 0 ? flat : 50) + (Number.isFinite(pct) && pct > 0 ? (contribution * pct) / 100 : 0);
+  return Math.round(f * 100) / 100;
+}
+
+/** What Bachs charges us per payout (₦). Only used to check the balance first; the real fee comes back on the payout. */
+export const payoutFeeEstimate = () => {
+  const n = Number(process.env.BACHS_PAYOUT_FEE ?? 50);
+  return Number.isFinite(n) && n >= 0 ? n : 50;
+};
+
+/** The NGN money Bachs says we can pay out right now. Throws if Bachs can't be reached. */
+export async function availableNgn(): Promise<number> {
+  const r = await bachs().balances.get();
+  const ngn = r.balances.find((b) => b.currency === "NGN");
+  return Number(ngn?.available_balance ?? 0);
+}
+
 export async function requestPayment(input: {
   reference: string;
   amount: number;
@@ -81,7 +107,8 @@ export async function requestPayment(input: {
 
   const session = await bachs().checkoutSessions.create(
     {
-      pricing: { currency: "NGN", amount: money(input.amount), price_type: "fixed" },
+      // The contributor pays the contribution plus Kolekt's service fee; the organiser is credited the contribution in full.
+      pricing: { currency: "NGN", amount: money(input.amount + serviceFee(input.amount)), price_type: "fixed" },
       customer: { email, name: input.payerName.slice(0, 60), ...(input.payerPhone ? { phone_number: input.payerPhone } : {}) },
       ...(methods.length ? { payment_method_types: methods } : {}),
       // Our reference is unique for ever, even after the checkout expires. Metadata is a second copy for webhooks.
@@ -97,7 +124,7 @@ export async function requestPayment(input: {
   );
 
   return {
-    amountToPay: input.amount,
+    amountToPay: Math.round((input.amount + serviceFee(input.amount)) * 100) / 100,
     checkoutUrl: session.checkout_url,
     providerCheckoutId: session.checkout_id,
     expiresAt: new Date(session.expires_at).toISOString(),
@@ -135,7 +162,7 @@ export async function verifyPayment(reference: string, amount: number, knownChec
     const detail = `bachs checkout ${s.status}, payment ${status || "none"}, ${currency} ${paidAmount}`;
     if (status !== "succeeded") return { paid: false, amountPaid: 0, detail };
     if (currency !== "NGN" || Math.abs(paidAmount - amount) >= 0.01) {
-      return { paid: false, amountPaid: paidAmount, detail: `${detail} (expected NGN ${amount})` };
+      return { paid: false, amountPaid: paidAmount, mismatch: true, detail: `${detail} (expected NGN ${amount})` };
     }
     return { paid: true, amountPaid: paidAmount, detail, providerReference: charge?.payment_id };
   } catch (e) {
